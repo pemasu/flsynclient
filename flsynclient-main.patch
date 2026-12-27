@@ -1,0 +1,67 @@
+--- a/main.c
++++ b/main.c
+@@ -63,6 +63,7 @@
+ 	int argc=0;
+ 	while (*line!=0 && argc<maxarg) {      
+ 		while (*line==' ' || *line=='\t' || *line =='\n') *line++=0;     
++		if (*line==0) break;
+ 		*argv++ = line;
+ 		argc++;
+ 		while (*line!=0 && *line!=' ' && *line!='\t' && *line!='\n') line++;             
+@@ -78,7 +79,7 @@
+ 	if (verbose){
+ 		snprintf(tmp,1024,"synclient %s=%f",field,value);
+ 		printf(_("Executing: %s\n"),tmp);
+-	}else snprintf(tmp,1024,"synclient %s=%f &> /dev/null",field,value);
++	}else snprintf(tmp,1024,"synclient %s=%f >/dev/null 2>&1",field,value);
+ 
+ 	system(tmp);
+ }
+@@ -89,7 +90,7 @@
+ 	char* argv[3];
+ 	
+ 	// first line must be "Parameters settings"
+-	fgets(line,1024,fp);
++	if (fgets(line,1024,fp)==NULL) return;
+ 	if (strstr(line,"settings")==NULL){
+ 		fprintf(stderr,"%s",line);
+ 		fl_alert("%s",line);
+@@ -177,8 +178,6 @@
+ 				VertTwoScrolling->value(atoi(argv[2]));
+ 			}else if (!strcmp(argv[0],"HorizTwoFingerScroll")){
+ 				HorizTwoScrolling->value(atoi(argv[2]));
+-			}else if (!strcmp(argv[0],"EmulateMidButtonTime")){
+-				EmulateMidButtonTime->value(atoi(argv[2]));
+ 			}else if (!strcmp(argv[0],"FastTaps")){
+ 				FastTaps->value(atoi(argv[2]));
+ 			}else if (!strcmp(argv[0],"LockedDrags")){
+@@ -251,9 +250,9 @@
+ 	int ymin=100000;
+ 	fgets(tmp,1024,fp);
+ 	for (int i=0; i<10 ; i++){
+-		fgets(tmp,1024,fp);
++		if (fgets(tmp,1024,fp)==NULL) break;
+ 		if (verbose) printf("%s\n",tmp);
+-		parseline(tmp,argv,3);
++		if (parseline(tmp,argv,3)<3) continue;
+ 		if (atoi(argv[1])>xmax) xmax=atoi(argv[1]);
+ 		if (atoi(argv[1])<xmin) xmin=atoi(argv[1]);
+ 		if (atoi(argv[2])>ymax) ymax=atoi(argv[2]);
+@@ -312,6 +311,17 @@
+ 
+ int main (int argc, char* argv[])
+ {
++	/* Keep translations, but force a decimal point for synclient
++	   values (atof and %f) in comma-decimal locales such as
++	   Finnish and Russian. This must be in main.c, not only in
++	   the fluid-generated UImain.c, so regenerating the UI
++	   cannot drop the fix. It also covers the -s restore path. */
++	setlocale(LC_ALL, "");
++	setlocale(LC_NUMERIC, "C");
++	bindtextdomain("flsynclient", "/usr/share/locale");
++	bind_textdomain_codeset("flsynclient", "UTF-8");
++	textdomain("flsynclient");
++
+ 	int next_option;
+ 	const char* const short_options = "hVvs";
+ 	const struct option long_options[] = {
